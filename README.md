@@ -28,6 +28,17 @@ Start with the [installation runbook](docs/AI-AGENT-INSTALLATION.md),
 [illustrative scenarios](docs/CONCEPT-AND-SCENARIOS.md). All example computer
 names and addresses are fictitious.
 
+## Clipboard notifications
+
+`Copié` identifies a local clipboard update; applications and remote-desktop
+software can update it without a keyboard shortcut. `Reçu` identifies a copy
+shared by a peer, so it does not require Ctrl+C on the receiving computer.
+
+If a native clipboard owner advertises text or an image but temporarily cannot
+provide it, the agent waits for that payload. It does not substitute mouse-selected
+PRIMARY text for the failed conversion. Clipboard history and a notification
+alone do not establish that an application can paste the offered format.
+
 ## Build
 
 Use a compatible Rust toolchain and the dependencies described in the runbook:

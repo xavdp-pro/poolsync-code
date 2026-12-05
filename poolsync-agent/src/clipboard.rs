@@ -1019,6 +1019,12 @@ pub fn targets_have_image(targets: &[String]) -> bool {
     targets.iter().any(|t| t.starts_with("image/"))
 }
 
+/// A temporarily unreadable native offer is not an empty clipboard. Borrowing
+/// PRIMARY here would publish mouse-selected text as an explicit user copy.
+fn primary_text_fallback_allowed(targets: &[String]) -> bool {
+    !targets_advertise_text(targets) && !targets_have_image(targets)
+}
+
 pub fn targets_have_pasteable_image(targets: &[String]) -> bool {
     targets.iter().any(|t| {
         let l = t.to_ascii_lowercase();
@@ -1586,7 +1592,7 @@ async fn read_clipboard_payload_uncached(
             }
         }
     }
-    if plain.is_none() && image_payload.is_none() {
+    if plain.is_none() && image_payload.is_none() && primary_text_fallback_allowed(&targets) {
         if let Some(payload) = xrdp_primary_fallback_payload().await {
             return Ok(Some(payload));
         }
@@ -1629,7 +1635,7 @@ async fn read_clipboard_payload_uncached(
             hash: hash_text(&text),
         }));
     }
-    if !has_image {
+    if !has_image && primary_text_fallback_allowed(&targets) {
         if let Some(text) = stable_primary_text().await {
             tracing::debug!("clipboard read source=html-fragment");
             return Ok(Some(ClipboardPayload {
@@ -2968,6 +2974,28 @@ mod tests {
         assert!(targets_advertise_text(&advertised));
         // Une sélection qui n'annonce que des métadonnées n'a rien de textuel.
         assert!(!targets_advertise_text(&targets(&["TIMESTAMP", "TARGETS"])));
+    }
+
+    #[test]
+    fn unreadable_native_offers_do_not_publish_primary_text() {
+        for advertised in [
+            targets(&["TARGETS", "UTF8_STRING", "STRING"]),
+            targets(&["text/plain;charset=utf-8"]),
+            targets(&["image/png"]),
+            targets(&["image/bmp"]),
+            targets(&["image/png", "UTF8_STRING"]),
+        ] {
+            assert!(!primary_text_fallback_allowed(&advertised));
+        }
+    }
+
+    #[test]
+    fn primary_text_compatibility_requires_no_native_data_offer() {
+        assert!(primary_text_fallback_allowed(&[]));
+        assert!(primary_text_fallback_allowed(&targets(&[
+            "TARGETS",
+            "TIMESTAMP"
+        ])));
     }
 
     #[test]
